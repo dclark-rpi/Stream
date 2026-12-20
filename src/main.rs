@@ -550,7 +550,7 @@ fn main() -> eframe::Result<()> {
         frame: shot_frame,
     });
 
-    let options = eframe::NativeOptions {
+    let mut options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_inner_size([1580.0, 950.0])
             .with_min_inner_size([1280.0, 680.0])
@@ -560,6 +560,22 @@ fn main() -> eframe::Result<()> {
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };
+
+    // Request limits compatible with the active adapter so GPUs missing
+    // full WebGPU downlevel flags (e.g., Raspberry Pi V3D) can initialize.
+    if let eframe::egui_wgpu::WgpuSetup::CreateNew(create_new) = &mut options.wgpu_options.wgpu_setup {
+        create_new.device_descriptor = std::sync::Arc::new(|adapter| {
+            eframe::wgpu::DeviceDescriptor {
+                label: Some("eframe device"),
+                required_features: eframe::wgpu::Features::default(),
+                required_limits: eframe::wgpu::Limits::downlevel_defaults()
+                    .using_resolution(adapter.limits()),
+                memory_hints: Default::default(),
+                experimental_features: Default::default(),
+                trace: Default::default(),
+            }
+        });
+    }
 
     eframe::run_native(
         "Stream",
